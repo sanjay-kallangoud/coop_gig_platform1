@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Co-op Gig Platform</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, sans-serif; }
+    body { margin: 0; background: #f4f7f5; color: #1f2933; }
+    header { padding: 24px; background: #176b45; color: white; }
+    main { max-width: 1100px; margin: 24px auto; padding: 0 16px 32px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    section, .card { background: white; border-radius: 10px; padding: 18px; box-shadow: 0 2px 8px #00000012; }
+    section { margin-bottom: 16px; }
+    form { display: grid; gap: 10px; }
+    label { display: grid; gap: 5px; font-weight: bold; }
+    input, select, button { box-sizing: border-box; width: 100%; padding: 9px; border-radius: 6px; border: 1px solid #bdc7c1; }
+    button { border: 0; background: #176b45; color: white; font-weight: bold; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 8px; border-bottom: 1px solid #e2e7e4; text-align: left; }
+    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .summary strong { display: block; font-size: 1.35rem; }
+    @media (max-width: 600px) { .summary { grid-template-columns: 1fr; } table { font-size: 0.9rem; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Co-op Gig Platform</h1>
+  </header>
+  <main>
+    <section>
+      <h2>Co-operative Summary</h2>
+      <div class="summary">
+        <div><span>Total gross</span><strong>{{ "%.2f"|format(pool_summary["total_gross"]) }}</strong></div>
+        <div><span>Co-op pool</span><strong>{{ "%.2f"|format(pool_summary["total_pool"]) }}</strong></div>
+        <div><span>Worker payout</span><strong>{{ "%.2f"|format(pool_summary["total_payout"]) }}</strong></div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section>
+        <h2>Add Member</h2>
+        <form method="post" action="{{ url_for('add_member') }}">
+          <label>Name<input name="name" required></label>
+          <label>Role
+            <select name="role">
+              <option value="worker">Worker</option>
+              <option value="resident">Resident</option>
+            </select>
+          </label>
+          <label>Ward or Area<input name="ward_or_area" required></label>
+          <label>Co-op Shares<input name="coop_shares" type="number" min="1" value="1"></label>
+          <button type="submit">Add Member</button>
+        </form>
+      </section>
+
+      <section>
+        <h2>Add Service</h2>
+        <form method="post" action="{{ url_for('add_service') }}">
+          <label>Provider
+            <select name="provider_id" required>
+              {% for member in members if member["role"] == "worker" %}
+                <option value="{{ member['id'] }}">{{ member["name"] }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Title<input name="title" required></label>
+          <label>Category<input name="category" value="Household"></label>
+          <label>Base Rate<input name="base_rate" type="number" min="0.01" step="0.01" required></label>
+          <label>Co-op Fee %<input name="coop_fee_pct" type="number" min="0" max="50" step="0.1" value="10"></label>
+          <button type="submit">Add Service</button>
+        </form>
+      </section>
+
+      <section>
+        <h2>Create Booking</h2>
+        <form method="post" action="{{ url_for('create_booking') }}">
+          <label>Service
+            <select name="service_id" required>
+              {% for service in services %}
+                <option value="{{ service['id'] }}">{{ service["title"] }} - {{ "%.2f"|format(service["base_rate"]) }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Client Name<input name="client_name" required></label>
+          <label>Scheduled Date<input name="scheduled_date" type="date" required></label>
+          <button type="submit">Create Booking</button>
+        </form>
+      </section>
+    </div>
+
+    <section>
+      <h2>Members</h2>
+      <table>
+        <thead><tr><th>Name</th><th>Role</th><th>Ward or Area</th><th>Shares</th></tr></thead>
+        <tbody>
+          {% for member in members %}
+            <tr><td>{{ member["name"] }}</td><td>{{ member["role"] }}</td><td>{{ member["ward_or_area"] }}</td><td>{{ member["coop_shares"] }}</td></tr>
+          {% else %}
+            <tr><td colspan="4">No members yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Services</h2>
+      <table>
+        <thead><tr><th>Title</th><th>Category</th><th>Provider</th><th>Rate</th><th>Co-op Fee</th></tr></thead>
+        <tbody>
+          {% for service in services %}
+            <tr><td>{{ service["title"] }}</td><td>{{ service["category"] }}</td><td>{{ service["provider_name"] }}</td><td>{{ "%.2f"|format(service["base_rate"]) }}</td><td>{{ service["coop_fee_pct"] }}%</td></tr>
+          {% else %}
+            <tr><td colspan="5">No services yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Bookings</h2>
+      <table>
+        <thead><tr><th>Service</th><th>Client</th><th>Date</th><th>Status</th><th>Gross</th><th>Pool</th><th>Payout</th><th>Update</th></tr></thead>
+        <tbody>
+          {% for booking in bookings %}
+            <tr>
+              <td>{{ booking["service_title"] }}</td>
+              <td>{{ booking["client_name"] }}</td>
+              <td>{{ booking["scheduled_date"] }}</td>
+              <td>{{ booking["status"] }}</td>
+              <td>{{ "%.2f"|format(booking["gross_amount"]) }}</td>
+              <td>{{ "%.2f"|format(booking["coop_pool_amount"]) }}</td>
+              <td>{{ "%.2f"|format(booking["worker_payout"]) }}</td>
+              <td>
+                <form method="post" action="{{ url_for('update_booking_status', booking_id=booking['id']) }}">
+                  <select name="status">
+                    {% for status in ("requested", "confirmed", "completed", "cancelled") %}
+                      <option value="{{ status }}" {% if booking["status"] == status %}selected{% endif %}>{{ status }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit">Update</button>
+                </form>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="8">No bookings yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>
