@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Co-op Gig Services Platform{% endblock %}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
+    header { background: #0f172a; color: #fff; border-bottom: 3px solid #1d4ed8; }
+    .nav-container { max-width: 1180px; margin: 0 auto; padding: 0.9rem 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+    .brand { font-size: 1.15rem; font-weight: 700; color: #fff; text-decoration: none; }
+    nav { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    nav a { color: #cbd5e1; text-decoration: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.92rem; font-weight: 600; transition: background 0.15s, color 0.15s; }
+    nav a:hover { background: #1e293b; color: #fff; }
+    nav a.active { background: #1d4ed8; color: #fff; }
+    main { max-width: 1180px; margin: 1.75rem auto; padding: 0 1rem; }
+    h1, h2 { margin-top: 0; }
+    .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.1rem; margin-bottom: 1.5rem; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    label { display: block; font-size: 0.9rem; margin-top: 0.6rem; font-weight: 600; }
+    input, select, button, a.btn { width: 100%; padding: 0.52rem; margin-top: 0.25rem; }
+    button, a.btn { display: inline-block; text-align: center; text-decoration: none; background: #1d4ed8; color: #fff; border: none; border-radius: 6px; cursor: pointer; margin-top: 0.85rem; font-weight: 600; }
+    button:hover, a.btn:hover { background: #1e40af; }
+    a.btn-secondary { width: auto; margin-top: 0; padding: 0.45rem 0.85rem; background: #0f766e; font-size: 0.88rem; }
+    a.btn-secondary:hover { background: #115e59; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+    th, td { text-align: left; padding: 0.6rem; border-bottom: 1px solid #e2e8f0; font-size: 0.88rem; vertical-align: top; }
+    th { background: #f1f5f9; font-weight: 700; }
+    .inline-form { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
+    .inline-form input, .inline-form select, .inline-form button { width: auto; margin-top: 0; padding: 0.3rem 0.5rem; }
+    .rating-badge { font-weight: 600; color: #b45309; }
+    .muted { color: #64748b; font-size: 0.83rem; }
+    @media (max-width: 900px) { .summary { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 768px) { .summary, .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav-container">
+      <a class="brand" href="{{ url_for('dashboard') }}">Co-op Gig Services</a>
+      <nav aria-label="Main Navigation">
+        <a href="{{ url_for('dashboard') }}" class="{% if active_page == 'dashboard' %}active{% endif %}">Dashboard</a>
+        <a href="{{ url_for('services_page') }}" class="{% if active_page == 'services' %}active{% endif %}">Services</a>
+        <a href="{{ url_for('bookings_page') }}" class="{% if active_page == 'bookings' %}active{% endif %}">Bookings</a>
+        <a href="{{ url_for('members_page') }}" class="{% if active_page == 'members' %}active{% endif %}">Members &amp; Dividends</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Co-op Gig Services{% endblock %}
+
+{% block content %}
+  <h1>Cooperative Overview</h1>
+
+  <div class="summary">
+    <div class="card">
+      <div class="muted"><strong>Active Gross Volume</strong></div>
+      <div style="font-size: 1.4rem; margin-top: 0.25rem;">₹{{ "%.2f"|format(pool_summary["total_gross"]) }}</div>
+    </div>
+    <div class="card">
+      <div class="muted"><strong>Total Co-op Pool</strong></div>
+      <div style="font-size: 1.4rem; margin-top: 0.25rem;">₹{{ "%.2f"|format(pool_summary["total_pool"]) }}</div>
+    </div>
+    <div class="card">
+      <div class="muted"><strong>Distributable Pool (Completed)</strong></div>
+      <div style="font-size: 1.4rem; margin-top: 0.25rem;">₹{{ "%.2f"|format(pool_summary["completed_pool"]) }}</div>
+    </div>
+    <div class="card">
+      <div class="muted"><strong>Worker Payouts</strong></div>
+      <div style="font-size: 1.4rem; margin-top: 0.25rem;">₹{{ "%.2f"|format(pool_summary["total_payout"]) }}</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>Platform Activity</h2>
+      <p><strong>Registered Members:</strong> {{ counts["member_count"] }}</p>
+      <p><strong>Listed Gig Services:</strong> {{ counts["service_count"] }}</p>
+      <p><strong>Active Bookings:</strong> {{ counts["booking_count"] }}</p>
+      <a class="btn" href="{{ url_for('bookings_page') }}">Book a Household / Community Service</a>
+    </div>
+
+    <div class="card">
+      <h2>Quick Actions</h2>
+      <p class="muted">Jump directly to manage services, process bookings, or calculate share dividends.</p>
+      <a class="btn" href="{{ url_for('services_page') }}">Post a New Gig Service</a>
+      <a class="btn" style="background: #0f766e;" href="{{ url_for('members_page') }}">Register Member &amp; View Dividends</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-header">
+      <h2 style="margin-bottom: 0;">Recent Bookings</h2>
+      <a class="btn btn-secondary" href="{{ url_for('bookings_page') }}">View All Bookings</a>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Service</th>
+          <th>Provider</th>
+          <th>Client</th>
+          <th>Date</th>
+          <th>Gross</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in recent_bookings %}
+        <tr>
+          <td>#{{ b["id"] }}</td>
+          <td>{{ b["service_title"] }}</td>
+          <td>{{ b["provider_name"] }}</td>
+          <td>{{ b["client_name"] }}</td>
+          <td>{{ b["scheduled_date"] }}</td>
+          <td>₹{{ "%.2f"|format(b["gross_amount"]) }}</td>
+          <td><strong>{{ b["status"] }}</strong></td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="muted">No bookings yet. Go to Bookings to create one.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

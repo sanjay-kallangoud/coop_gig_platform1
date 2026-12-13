@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Bookings — Co-op Gig Services{% endblock %}
+
+{% block content %}
+  <h1>Service Bookings &amp; Reviews</h1>
+
+  <div class="card">
+    <h2>Book a Service</h2>
+    <form action="{{ url_for('bookings_page') }}" method="post">
+      <div class="grid-2">
+        <div>
+          <label>Service</label>
+          <select name="service_id" required>
+            {% for s in services %}
+              <option value="{{ s['id'] }}">
+                {{ s["title"] }} — ₹{{ "%.2f"|format(s["base_rate"]) }} (by {{ s["provider_name"] }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label>Household / Client Name</label>
+          <input type="text" name="client_name" required placeholder="e.g., Suresh Kulkarni" />
+        </div>
+      </div>
+      <label>Preferred Date</label>
+      <input type="date" name="scheduled_date" required />
+      <button type="submit">Create Booking</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="section-header">
+      <h2 style="margin-bottom: 0;">Bookings Ledger</h2>
+      <a class="btn btn-secondary" href="{{ url_for('export_bookings_csv') }}">Export Ledger CSV</a>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Service</th>
+          <th>Client</th>
+          <th>Date</th>
+          <th>Gross</th>
+          <th>Pool / Pay</th>
+          <th>Status</th>
+          <th>Rating &amp; Review</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in bookings %}
+        <tr>
+          <td>#{{ b["id"] }}</td>
+          <td>
+            <div><strong>{{ b["service_title"] }}</strong></div>
+            <div class="muted">Provider: {{ b["provider_name"] }}</div>
+          </td>
+          <td>{{ b["client_name"] }}</td>
+          <td>{{ b["scheduled_date"] }}</td>
+          <td>₹{{ "%.2f"|format(b["gross_amount"]) }}</td>
+          <td>
+            <div>Pool: ₹{{ "%.2f"|format(b["coop_pool_amount"]) }}</div>
+            <div>Pay: ₹{{ "%.2f"|format(b["worker_payout"]) }}</div>
+          </td>
+          <td>
+            <form class="inline-form" action="{{ url_for('update_booking_status', booking_id=b['id']) }}" method="post">
+              <select name="status">
+                {% for st in ["requested", "confirmed", "completed", "cancelled"] %}
+                  <option value="{{ st }}" {% if b["status"] == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit">Save</button>
+            </form>
+          </td>
+          <td>
+            {% if b["review_rating"] %}
+              <div class="rating-badge">★ {{ b["review_rating"] }}/5</div>
+              {% if b["review_comment"] %}
+                <div class="muted">"{{ b["review_comment"] }}"</div>
+              {% endif %}
+            {% endif %}
+
+            {% if b["status"] == "completed" %}
+              <form class="inline-form" style="margin-top: 0.35rem;" action="{{ url_for('submit_review', booking_id=b['id']) }}" method="post">
+                <select name="rating" required>
+                  {% for r in [5, 4, 3, 2, 1] %}
+                    <option value="{{ r }}" {% if b["review_rating"] == r %}selected{% endif %}>{{ r }} ★</option>
+                  {% endfor %}
+                </select>
+                <input type="text" name="comment" value="{{ b['review_comment'] or '' }}" placeholder="Short feedback..." />
+                <button type="submit">{{ "Update" if b["review_rating"] else "Rate" }}</button>
+              </form>
+            {% elif not b["review_rating"] %}
+              <span class="muted">Complete booking to rate</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="muted">No bookings yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

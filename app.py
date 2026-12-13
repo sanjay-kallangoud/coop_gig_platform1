@@ -1,4 +1,6 @@
-from flask import Flask, jsonify, redirect, render_template, request, url_for
+import csv
+import io
+from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
 from db import get_connection, init_db
 
 app = Flask(__name__)
@@ -11,24 +13,120 @@ def compute_split(gross_amount: float, coop_fee_pct: float) -> tuple[float, floa
     return coop_pool, worker_payout
 
 
+def compute_dividends(conn, distributable_pool: float) -> tuple[list[dict], int]:
+    rows = conn.execute(
+        """
+        SELECT
+            m.id,
+            m.name,
+            m.role,
+            m.ward_or_area,
+            m.coop_shares,
+            ROUND(AVG(r.rating), 1) AS avg_rating,
+            COUNT(r.id) AS review_count
+        FROM members m
+        LEFT JOIN services s ON s.provider_id = m.id
+        LEFT JOIN bookings b ON b.service_id = s.id
+        LEFT JOIN reviews r ON r.booking_id = b.id
+        GROUP BY m.id
+        ORDER BY m.coop_shares DESC, m.id ASC
+        """
+    ).fetchall()
+
+    total_shares = sum(int(r["coop_shares"]) for r in rows)
+    enriched = []
+    for r in rows:
+        shares = int(r["coop_shares"])
+        share_pct = round((shares / total_shares) * 100.0, 2) if total_shares > 0 else 0.0
+        dividend = (
+            round(distributable_pool * (shares / total_shares), 2)
+            if total_shares > 0 and distributable_pool > 0
+            else 0.0
+        )
+        item = dict(r)
+        item["share_pct"] = share_pct
+        item["estimated_dividend"] = dividend
+        enriched.append(item)
+
+    return enriched, total_shares
+
+
+def get_pool_summary(conn):
+    return conn.execute(
+        """
+        SELECT
+            COALESCE(SUM(gross_amount), 0) AS total_gross,
+            COALESCE(SUM(coop_pool_amount), 0) AS total_pool,
+            COALESCE(SUM(worker_payout), 0) AS total_payout,
+            COALESCE(
+                SUM(CASE WHEN status = 'completed' THEN coop_pool_amount ELSE 0 END),
+                0
+            ) AS completed_pool
+        FROM bookings
+        WHERE status != 'cancelled'
+        """
+    ).fetchone()
+
+
 @app.route("/")
-def index():
+def dashboard():
     with get_connection() as conn:
-        members = conn.execute(
+        pool_summary = get_pool_summary(conn)
+        recent_bookings = conn.execute(
             """
             SELECT
-                m.*,
-                ROUND(AVG(r.rating), 1) AS avg_rating,
-                COUNT(r.id) AS review_count
-            FROM members m
-            LEFT JOIN services s ON s.provider_id = m.id
-            LEFT JOIN bookings b ON b.service_id = s.id
-            LEFT JOIN reviews r ON r.booking_id = b.id
-            GROUP BY m.id
-            ORDER BY m.created_at DESC, m.id DESC
+                b.*,
+                s.title AS service_title,
+                m.name AS provider_name
+            FROM bookings b
+            JOIN services s ON b.service_id = s.id
+            JOIN members m ON s.provider_id = m.id
+            ORDER BY b.created_at DESC, b.id DESC
+            LIMIT 5
             """
         ).fetchall()
+        counts = conn.execute(
+            """
+            SELECT
+                (SELECT COUNT(*) FROM members) AS member_count,
+                (SELECT COUNT(*) FROM services) AS service_count,
+                (SELECT COUNT(*) FROM bookings WHERE status != 'cancelled') AS booking_count
+            """
+        ).fetchone()
 
+    return render_template(
+        "dashboard.html",
+        active_page="dashboard",
+        pool_summary=pool_summary,
+        recent_bookings=recent_bookings,
+        counts=counts,
+    )
+
+
+@app.route("/services", methods=["GET", "POST"])
+def services_page():
+    if request.method == "POST":
+        provider_id = int(request.form.get("provider_id", 0))
+        title = request.form.get("title", "").strip()
+        category = request.form.get("category", "Household").strip()
+        base_rate = float(request.form.get("base_rate", 0))
+        coop_fee_pct = float(request.form.get("coop_fee_pct", 10.0))
+
+        if title and base_rate > 0 and provider_id > 0:
+            with get_connection() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO services (provider_id, title, category, base_rate, coop_fee_pct)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (provider_id, title, category, base_rate, max(0.0, min(coop_fee_pct, 50.0))),
+                )
+        return redirect(url_for("services_page"))
+
+    with get_connection() as conn:
+        workers = conn.execute(
+            "SELECT * FROM members WHERE role = 'worker' ORDER BY name ASC"
+        ).fetchall()
         services = conn.execute(
             """
             SELECT
@@ -46,6 +144,50 @@ def index():
             """
         ).fetchall()
 
+    return render_template(
+        "services.html",
+        active_page="services",
+        workers=workers,
+        services=services,
+    )
+
+
+@app.route("/bookings", methods=["GET", "POST"])
+def bookings_page():
+    if request.method == "POST":
+        service_id = int(request.form.get("service_id", 0))
+        client_name = request.form.get("client_name", "").strip()
+        scheduled_date = request.form.get("scheduled_date", "").strip()
+
+        if client_name and scheduled_date and service_id > 0:
+            with get_connection() as conn:
+                service = conn.execute(
+                    "SELECT base_rate, coop_fee_pct FROM services WHERE id = ?", (service_id,)
+                ).fetchone()
+                if service:
+                    gross = float(service["base_rate"])
+                    coop_pool, worker_payout = compute_split(gross, float(service["coop_fee_pct"]))
+                    conn.execute(
+                        """
+                        INSERT INTO bookings (
+                            service_id, client_name, scheduled_date, status,
+                            gross_amount, coop_pool_amount, worker_payout
+                        )
+                        VALUES (?, ?, ?, 'requested', ?, ?, ?)
+                        """,
+                        (service_id, client_name, scheduled_date, gross, coop_pool, worker_payout),
+                    )
+        return redirect(url_for("bookings_page"))
+
+    with get_connection() as conn:
+        services = conn.execute(
+            """
+            SELECT s.*, m.name AS provider_name
+            FROM services s
+            JOIN members m ON s.provider_id = m.id
+            ORDER BY s.title ASC
+            """
+        ).fetchall()
         bookings = conn.execute(
             """
             SELECT
@@ -64,109 +206,23 @@ def index():
             """
         ).fetchall()
 
-        pool_summary = conn.execute(
-            """
-            SELECT
-                COALESCE(SUM(gross_amount), 0) AS total_gross,
-                COALESCE(SUM(coop_pool_amount), 0) AS total_pool,
-                COALESCE(SUM(worker_payout), 0) AS total_payout
-            FROM bookings
-            WHERE status != 'cancelled'
-            """
-        ).fetchone()
-
     return render_template(
-        "index.html",
-        members=members,
+        "bookings.html",
+        active_page="bookings",
         services=services,
         bookings=bookings,
-        pool_summary=pool_summary,
     )
-
-
-@app.post("/members")
-def add_member():
-    name = request.form.get("name", "").strip()
-    role = request.form.get("role", "worker").strip()
-    ward = request.form.get("ward_or_area", "").strip()
-    shares = int(request.form.get("coop_shares", 1) or 1)
-
-    if not name or not ward or role not in ("worker", "resident"):
-        return redirect(url_for("index"))
-
-    with get_connection() as conn:
-        conn.execute(
-            "INSERT INTO members (name, role, ward_or_area, coop_shares) VALUES (?, ?, ?, ?)",
-            (name, role, ward, max(1, shares)),
-        )
-    return redirect(url_for("index"))
-
-
-@app.post("/services")
-def add_service():
-    provider_id = int(request.form.get("provider_id", 0))
-    title = request.form.get("title", "").strip()
-    category = request.form.get("category", "Household").strip()
-    base_rate = float(request.form.get("base_rate", 0))
-    coop_fee_pct = float(request.form.get("coop_fee_pct", 10.0))
-
-    if not title or base_rate <= 0 or provider_id <= 0:
-        return redirect(url_for("index"))
-
-    with get_connection() as conn:
-        conn.execute(
-            """
-            INSERT INTO services (provider_id, title, category, base_rate, coop_fee_pct)
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            (provider_id, title, category, base_rate, max(0.0, min(coop_fee_pct, 50.0))),
-        )
-    return redirect(url_for("index"))
-
-
-@app.post("/bookings")
-def create_booking():
-    service_id = int(request.form.get("service_id", 0))
-    client_name = request.form.get("client_name", "").strip()
-    scheduled_date = request.form.get("scheduled_date", "").strip()
-
-    if not client_name or not scheduled_date or service_id <= 0:
-        return redirect(url_for("index"))
-
-    with get_connection() as conn:
-        service = conn.execute(
-            "SELECT base_rate, coop_fee_pct FROM services WHERE id = ?", (service_id,)
-        ).fetchone()
-        if not service:
-            return redirect(url_for("index"))
-
-        gross = float(service["base_rate"])
-        coop_pool, worker_payout = compute_split(gross, float(service["coop_fee_pct"]))
-
-        conn.execute(
-            """
-            INSERT INTO bookings (
-                service_id, client_name, scheduled_date, status,
-                gross_amount, coop_pool_amount, worker_payout
-            )
-            VALUES (?, ?, ?, 'requested', ?, ?, ?)
-            """,
-            (service_id, client_name, scheduled_date, gross, coop_pool, worker_payout),
-        )
-    return redirect(url_for("index"))
 
 
 @app.post("/bookings/<int:booking_id>/status")
 def update_booking_status(booking_id: int):
     new_status = request.form.get("status", "")
-    if new_status not in ("requested", "confirmed", "completed", "cancelled"):
-        return redirect(url_for("index"))
-
-    with get_connection() as conn:
-        conn.execute(
-            "UPDATE bookings SET status = ? WHERE id = ?", (new_status, booking_id)
-        )
-    return redirect(url_for("index"))
+    if new_status in ("requested", "confirmed", "completed", "cancelled"):
+        with get_connection() as conn:
+            conn.execute(
+                "UPDATE bookings SET status = ? WHERE id = ?", (new_status, booking_id)
+            )
+    return redirect(url_for("bookings_page"))
 
 
 @app.post("/bookings/<int:booking_id>/review")
@@ -174,31 +230,131 @@ def submit_review(booking_id: int):
     try:
         rating = int(request.form.get("rating", 0))
     except ValueError:
-        return redirect(url_for("index"))
+        return redirect(url_for("bookings_page"))
 
     comment = request.form.get("comment", "").strip()
-    if rating < 1 or rating > 5:
-        return redirect(url_for("index"))
+    if 1 <= rating <= 5:
+        with get_connection() as conn:
+            booking = conn.execute(
+                "SELECT status FROM bookings WHERE id = ?", (booking_id,)
+            ).fetchone()
+            if booking and booking["status"] == "completed":
+                conn.execute(
+                    """
+                    INSERT INTO reviews (booking_id, rating, comment)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(booking_id) DO UPDATE SET
+                        rating = excluded.rating,
+                        comment = excluded.comment,
+                        created_at = CURRENT_TIMESTAMP
+                    """,
+                    (booking_id, rating, comment),
+                )
+    return redirect(url_for("bookings_page"))
+
+
+@app.route("/members", methods=["GET", "POST"])
+def members_page():
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        role = request.form.get("role", "worker").strip()
+        ward = request.form.get("ward_or_area", "").strip()
+        shares = int(request.form.get("coop_shares", 1) or 1)
+
+        if name and ward and role in ("worker", "resident"):
+            with get_connection() as conn:
+                conn.execute(
+                    "INSERT INTO members (name, role, ward_or_area, coop_shares) VALUES (?, ?, ?, ?)",
+                    (name, role, ward, max(1, shares)),
+                )
+        return redirect(url_for("members_page"))
 
     with get_connection() as conn:
-        booking = conn.execute(
-            "SELECT status FROM bookings WHERE id = ?", (booking_id,)
-        ).fetchone()
-        if not booking or booking["status"] != "completed":
-            return redirect(url_for("index"))
-
-        conn.execute(
-            """
-            INSERT INTO reviews (booking_id, rating, comment)
-            VALUES (?, ?, ?)
-            ON CONFLICT(booking_id) DO UPDATE SET
-                rating = excluded.rating,
-                comment = excluded.comment,
-                created_at = CURRENT_TIMESTAMP
-            """,
-            (booking_id, rating, comment),
+        pool_summary = get_pool_summary(conn)
+        members_with_dividends, total_shares = compute_dividends(
+            conn, float(pool_summary["completed_pool"])
         )
-    return redirect(url_for("index"))
+
+    return render_template(
+        "members.html",
+        active_page="members",
+        members=members_with_dividends,
+        total_shares=total_shares,
+        pool_summary=pool_summary,
+    )
+
+
+@app.get("/export/bookings.csv")
+def export_bookings_csv():
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT
+                b.id,
+                s.title AS service_title,
+                s.category,
+                m.name AS provider_name,
+                b.client_name,
+                b.scheduled_date,
+                b.status,
+                b.gross_amount,
+                b.coop_pool_amount,
+                b.worker_payout,
+                r.rating AS review_rating,
+                r.comment AS review_comment,
+                b.created_at
+            FROM bookings b
+            JOIN services s ON b.service_id = s.id
+            JOIN members m ON s.provider_id = m.id
+            LEFT JOIN reviews r ON r.booking_id = b.id
+            ORDER BY b.id ASC
+            """
+        ).fetchall()
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "Booking ID",
+            "Service",
+            "Category",
+            "Provider",
+            "Client",
+            "Scheduled Date",
+            "Status",
+            "Gross Amount",
+            "Co-op Pool",
+            "Worker Payout",
+            "Rating (1-5)",
+            "Review Comment",
+            "Created At",
+        ]
+    )
+    for r in rows:
+        writer.writerow(
+            [
+                r["id"],
+                r["service_title"],
+                r["category"],
+                r["provider_name"],
+                r["client_name"],
+                r["scheduled_date"],
+                r["status"],
+                f"{r['gross_amount']:.2f}",
+                f"{r['coop_pool_amount']:.2f}",
+                f"{r['worker_payout']:.2f}",
+                r["review_rating"] if r["review_rating"] is not None else "",
+                r["review_comment"] or "",
+                r["created_at"],
+            ]
+        )
+
+    csv_bytes = output.getvalue().encode("utf-8-sig")
+    return Response(
+        csv_bytes,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="coop_bookings_ledger.csv"'},
+    )
 
 
 @app.get("/api/summary")
@@ -211,6 +367,10 @@ def api_summary():
                 COALESCE(SUM(gross_amount), 0) AS total_gross,
                 COALESCE(SUM(coop_pool_amount), 0) AS total_coop_pool,
                 COALESCE(SUM(worker_payout), 0) AS total_worker_payout,
+                COALESCE(
+                    SUM(CASE WHEN status = 'completed' THEN coop_pool_amount ELSE 0 END),
+                    0
+                ) AS completed_coop_pool,
                 ROUND(AVG(r.rating), 2) AS overall_avg_rating
             FROM bookings b
             LEFT JOIN reviews r ON r.booking_id = b.id
@@ -222,4 +382,3 @@ def api_summary():
 
 if __name__ == "__main__":
     app.run(debug=True)
-    

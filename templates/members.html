@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Members &amp; Dividends — Co-op Gig Services{% endblock %}
+
+{% block content %}
+  <h1>Cooperative Members &amp; Dividend Distribution</h1>
+
+  <div class="card">
+    <h2>Register Co-op Member</h2>
+    <form action="{{ url_for('members_page') }}" method="post">
+      <div class="grid-2">
+        <div>
+          <label>Name</label>
+          <input type="text" name="name" required placeholder="e.g., Kavita Sharma" />
+        </div>
+        <div>
+          <label>Role</label>
+          <select name="role">
+            <option value="worker">Worker (Service Provider)</option>
+            <option value="resident">Resident (Community Member)</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label>Ward / Locality</label>
+          <input type="text" name="ward_or_area" required placeholder="e.g., Ward 4" />
+        </div>
+        <div>
+          <label>Co-op Shares</label>
+          <input type="number" name="coop_shares" value="1" min="1" />
+        </div>
+      </div>
+      <button type="submit">Add Member</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Registered Members, Shares &amp; Dividends</h2>
+    <div class="muted">
+      Total Co-op Shares: <strong>{{ total_shares }}</strong> |
+      Distributable Completed Pool: <strong>₹{{ "%.2f"|format(pool_summary["completed_pool"]) }}</strong>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Role</th>
+          <th>Ward / Area</th>
+          <th>Shares</th>
+          <th>Share %</th>
+          <th>Est. Dividend</th>
+          <th>Provider Rating</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in members %}
+        <tr>
+          <td><strong>{{ m["name"] }}</strong></td>
+          <td>{{ m["role"] }}</td>
+          <td>{{ m["ward_or_area"] }}</td>
+          <td>{{ m["coop_shares"] }}</td>
+          <td>{{ "%.2f"|format(m["share_pct"]) }}%</td>
+          <td><strong>₹{{ "%.2f"|format(m["estimated_dividend"]) }}</strong></td>
+          <td>
+            {% if m["role"] == "worker" %}
+              {% if m["review_count"] > 0 %}
+                <span class="rating-badge">★ {{ m["avg_rating"] }}</span>
+                <span class="muted">({{ m["review_count"] }})</span>
+              {% else %}
+                <span class="muted">No ratings yet</span>
+              {% endif %}
+            {% else %}
+              <span class="muted">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Services — Co-op Gig Services{% endblock %}
+
+{% block content %}
+  <h1>Household &amp; Community Services</h1>
+
+  <div class="card">
+    <h2>List a Gig Service</h2>
+    <form action="{{ url_for('services_page') }}" method="post">
+      <div class="grid-2">
+        <div>
+          <label>Provider</label>
+          <select name="provider_id" required>
+            {% for w in workers %}
+              <option value="{{ w['id'] }}">{{ w["name"] }} ({{ w["ward_or_area"] }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label>Service Title</label>
+          <input type="text" name="title" required placeholder="e.g., Ceiling Fan Installation" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label>Category</label>
+          <input type="text" name="category" value="Household" required />
+        </div>
+        <div>
+          <label>Base Rate (₹)</label>
+          <input type="number" step="0.01" name="base_rate" required placeholder="250" />
+        </div>
+      </div>
+      <label>Co-op Pool Fee (%)</label>
+      <input type="number" step="0.1" name="coop_fee_pct" value="10.0" min="0" max="50" />
+      <button type="submit">Publish Service</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Available Services &amp; Ratings</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Category</th>
+          <th>Provider</th>
+          <th>Locality</th>
+          <th>Base Rate</th>
+          <th>Co-op Fee</th>
+          <th>Rating</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in services %}
+        <tr>
+          <td><strong>{{ s["title"] }}</strong></td>
+          <td>{{ s["category"] }}</td>
+          <td>{{ s["provider_name"] }}</td>
+          <td>{{ s["ward_or_area"] }}</td>
+          <td>₹{{ "%.2f"|format(s["base_rate"]) }}</td>
+          <td>{{ "%.1f"|format(s["coop_fee_pct"]) }}%</td>
+          <td>
+            {% if s["review_count"] > 0 %}
+              <span class="rating-badge">★ {{ s["avg_rating"] }}</span>
+              <span class="muted">({{ s["review_count"] }})</span>
+            {% else %}
+              <span class="muted">No ratings yet</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

@@ -5,21 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Co-op Household &amp; Community Gig Platform</title>
   <style>
-    body { font-family: Arial, sans-serif; max-width: 1150px; margin: 2rem auto; padding: 0 1rem; background: #f8fafc; color: #0f172a; }
+    body { font-family: Arial, sans-serif; max-width: 1180px; margin: 2rem auto; padding: 0 1rem; background: #f8fafc; color: #0f172a; }
     h1, h2 { margin-top: 0; }
-    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
     label { display: block; font-size: 0.9rem; margin-top: 0.5rem; font-weight: 600; }
-    input, select, button { width: 100%; padding: 0.5rem; margin-top: 0.25rem; box-sizing: border-box; }
-    button { background: #1d4ed8; color: #fff; border: none; border-radius: 6px; cursor: pointer; margin-top: 0.75rem; font-weight: 600; }
-    button:hover { background: #1e40af; }
+    input, select, button, a.btn { width: 100%; padding: 0.5rem; margin-top: 0.25rem; box-sizing: border-box; }
+    button, a.btn { display: inline-block; text-align: center; text-decoration: none; background: #1d4ed8; color: #fff; border: none; border-radius: 6px; cursor: pointer; margin-top: 0.75rem; font-weight: 600; }
+    button:hover, a.btn:hover { background: #1e40af; }
+    a.btn-secondary { width: auto; margin-top: 0; padding: 0.45rem 0.8rem; background: #0f766e; font-size: 0.88rem; }
+    a.btn-secondary:hover { background: #115e59; }
     table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
     th, td { text-align: left; padding: 0.55rem; border-bottom: 1px solid #e2e8f0; font-size: 0.88rem; vertical-align: top; }
     .inline-form { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
     .inline-form input, .inline-form select, .inline-form button { width: auto; margin-top: 0; padding: 0.3rem 0.5rem; }
     .rating-badge { font-weight: 600; color: #b45309; }
     .muted { color: #64748b; font-size: 0.82rem; }
+    @media (max-width: 900px) { .summary { grid-template-columns: repeat(2, 1fr); } }
     @media (max-width: 768px) { .summary, .grid-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -29,15 +33,19 @@
   <div class="summary">
     <div class="card">
       <div><strong>Active Gross Volume</strong></div>
-      <div style="font-size: 1.4rem;">₹{{ "%.2f"|format(pool_summary["total_gross"]) }}</div>
+      <div style="font-size: 1.35rem;">₹{{ "%.2f"|format(pool_summary["total_gross"]) }}</div>
     </div>
     <div class="card">
-      <div><strong>Cooperative Common Pool</strong></div>
-      <div style="font-size: 1.4rem;">₹{{ "%.2f"|format(pool_summary["total_pool"]) }}</div>
+      <div><strong>Total Co-op Pool</strong></div>
+      <div style="font-size: 1.35rem;">₹{{ "%.2f"|format(pool_summary["total_pool"]) }}</div>
+    </div>
+    <div class="card">
+      <div><strong>Distributable Pool (Completed)</strong></div>
+      <div style="font-size: 1.35rem;">₹{{ "%.2f"|format(pool_summary["completed_pool"]) }}</div>
     </div>
     <div class="card">
       <div><strong>Worker Payouts</strong></div>
-      <div style="font-size: 1.4rem;">₹{{ "%.2f"|format(pool_summary["total_payout"]) }}</div>
+      <div style="font-size: 1.35rem;">₹{{ "%.2f"|format(pool_summary["total_payout"]) }}</div>
     </div>
   </div>
 
@@ -110,7 +118,10 @@
   </div>
 
   <div class="card">
-    <h2>Bookings, Co-op Split &amp; Reviews</h2>
+    <div class="section-header">
+      <h2 style="margin-bottom: 0;">Bookings, Co-op Split &amp; Reviews</h2>
+      <a class="btn btn-secondary" href="/export/bookings.csv">Export Ledger CSV</a>
+    </div>
     <table>
       <thead>
         <tr>
@@ -217,14 +228,17 @@
   </div>
 
   <div class="card">
-    <h2>Registered Members, Shares &amp; Ratings</h2>
+    <h2>Registered Members, Shares &amp; Dividends</h2>
+    <div class="muted">Total Co-op Shares: {{ total_shares }} (Dividends calculated from completed bookings' co-op pool)</div>
     <table>
       <thead>
         <tr>
           <th>Name</th>
           <th>Role</th>
           <th>Ward / Area</th>
-          <th>Co-op Shares</th>
+          <th>Shares</th>
+          <th>Share %</th>
+          <th>Est. Dividend</th>
           <th>Provider Rating</th>
         </tr>
       </thead>
@@ -235,6 +249,8 @@
           <td>{{ m["role"] }}</td>
           <td>{{ m["ward_or_area"] }}</td>
           <td>{{ m["coop_shares"] }}</td>
+          <td>{{ "%.2f"|format(m["share_pct"]) }}%</td>
+          <td><strong>₹{{ "%.2f"|format(m["estimated_dividend"]) }}</strong></td>
           <td>
             {% if m["role"] == "worker" %}
               {% if m["review_count"] > 0 %}
