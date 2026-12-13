@@ -1,153 +1,256 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Co-op Gig Platform</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Co-op Household &amp; Community Gig Platform</title>
   <style>
-    :root { color-scheme: light; font-family: Arial, sans-serif; }
-    body { margin: 0; background: #f4f7f5; color: #1f2933; }
-    header { padding: 24px; background: #176b45; color: white; }
-    main { max-width: 1100px; margin: 24px auto; padding: 0 16px 32px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-    section, .card { background: white; border-radius: 10px; padding: 18px; box-shadow: 0 2px 8px #00000012; }
-    section { margin-bottom: 16px; }
-    form { display: grid; gap: 10px; }
-    label { display: grid; gap: 5px; font-weight: bold; }
-    input, select, button { box-sizing: border-box; width: 100%; padding: 9px; border-radius: 6px; border: 1px solid #bdc7c1; }
-    button { border: 0; background: #176b45; color: white; font-weight: bold; cursor: pointer; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { padding: 8px; border-bottom: 1px solid #e2e7e4; text-align: left; }
-    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .summary strong { display: block; font-size: 1.35rem; }
-    @media (max-width: 600px) { .summary { grid-template-columns: 1fr; } table { font-size: 0.9rem; } }
+    body { font-family: Arial, sans-serif; max-width: 1150px; margin: 2rem auto; padding: 0 1rem; background: #f8fafc; color: #0f172a; }
+    h1, h2 { margin-top: 0; }
+    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    label { display: block; font-size: 0.9rem; margin-top: 0.5rem; font-weight: 600; }
+    input, select, button { width: 100%; padding: 0.5rem; margin-top: 0.25rem; box-sizing: border-box; }
+    button { background: #1d4ed8; color: #fff; border: none; border-radius: 6px; cursor: pointer; margin-top: 0.75rem; font-weight: 600; }
+    button:hover { background: #1e40af; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+    th, td { text-align: left; padding: 0.55rem; border-bottom: 1px solid #e2e8f0; font-size: 0.88rem; vertical-align: top; }
+    .inline-form { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
+    .inline-form input, .inline-form select, .inline-form button { width: auto; margin-top: 0; padding: 0.3rem 0.5rem; }
+    .rating-badge { font-weight: 600; color: #b45309; }
+    .muted { color: #64748b; font-size: 0.82rem; }
+    @media (max-width: 768px) { .summary, .grid-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
-  <header>
-    <h1>Co-op Gig Platform</h1>
-  </header>
-  <main>
-    <section>
-      <h2>Co-operative Summary</h2>
-      <div class="summary">
-        <div><span>Total gross</span><strong>{{ "%.2f"|format(pool_summary["total_gross"]) }}</strong></div>
-        <div><span>Co-op pool</span><strong>{{ "%.2f"|format(pool_summary["total_pool"]) }}</strong></div>
-        <div><span>Worker payout</span><strong>{{ "%.2f"|format(pool_summary["total_payout"]) }}</strong></div>
-      </div>
-    </section>
+  <h1>Cooperative Household &amp; Community Services</h1>
 
-    <div class="grid">
-      <section>
-        <h2>Add Member</h2>
-        <form method="post" action="{{ url_for('add_member') }}">
-          <label>Name<input name="name" required></label>
-          <label>Role
-            <select name="role">
-              <option value="worker">Worker</option>
-              <option value="resident">Resident</option>
-            </select>
-          </label>
-          <label>Ward or Area<input name="ward_or_area" required></label>
-          <label>Co-op Shares<input name="coop_shares" type="number" min="1" value="1"></label>
-          <button type="submit">Add Member</button>
-        </form>
-      </section>
+  <div class="summary">
+    <div class="card">
+      <div><strong>Active Gross Volume</strong></div>
+      <div style="font-size: 1.4rem;">₹{{ "%.2f"|format(pool_summary["total_gross"]) }}</div>
+    </div>
+    <div class="card">
+      <div><strong>Cooperative Common Pool</strong></div>
+      <div style="font-size: 1.4rem;">₹{{ "%.2f"|format(pool_summary["total_pool"]) }}</div>
+    </div>
+    <div class="card">
+      <div><strong>Worker Payouts</strong></div>
+      <div style="font-size: 1.4rem;">₹{{ "%.2f"|format(pool_summary["total_payout"]) }}</div>
+    </div>
+  </div>
 
-      <section>
-        <h2>Add Service</h2>
-        <form method="post" action="{{ url_for('add_service') }}">
-          <label>Provider
-            <select name="provider_id" required>
-              {% for member in members if member["role"] == "worker" %}
-                <option value="{{ member['id'] }}">{{ member["name"] }}</option>
-              {% endfor %}
-            </select>
-          </label>
-          <label>Title<input name="title" required></label>
-          <label>Category<input name="category" value="Household"></label>
-          <label>Base Rate<input name="base_rate" type="number" min="0.01" step="0.01" required></label>
-          <label>Co-op Fee %<input name="coop_fee_pct" type="number" min="0" max="50" step="0.1" value="10"></label>
-          <button type="submit">Add Service</button>
-        </form>
-      </section>
-
-      <section>
-        <h2>Create Booking</h2>
-        <form method="post" action="{{ url_for('create_booking') }}">
-          <label>Service
-            <select name="service_id" required>
-              {% for service in services %}
-                <option value="{{ service['id'] }}">{{ service["title"] }} - {{ "%.2f"|format(service["base_rate"]) }}</option>
-              {% endfor %}
-            </select>
-          </label>
-          <label>Client Name<input name="client_name" required></label>
-          <label>Scheduled Date<input name="scheduled_date" type="date" required></label>
-          <button type="submit">Create Booking</button>
-        </form>
-      </section>
+  <div class="grid-2">
+    <div class="card">
+      <h2>Register Co-op Member</h2>
+      <form action="/members" method="post">
+        <label>Name</label>
+        <input type="text" name="name" required placeholder="e.g., Kavita Sharma" />
+        <label>Role</label>
+        <select name="role">
+          <option value="worker">Worker (Service Provider)</option>
+          <option value="resident">Resident (Community Member)</option>
+        </select>
+        <label>Ward / Locality</label>
+        <input type="text" name="ward_or_area" required placeholder="e.g., Ward 4" />
+        <label>Co-op Shares</label>
+        <input type="number" name="coop_shares" value="1" min="1" />
+        <button type="submit">Add Member</button>
+      </form>
     </div>
 
-    <section>
-      <h2>Members</h2>
-      <table>
-        <thead><tr><th>Name</th><th>Role</th><th>Ward or Area</th><th>Shares</th></tr></thead>
-        <tbody>
-          {% for member in members %}
-            <tr><td>{{ member["name"] }}</td><td>{{ member["role"] }}</td><td>{{ member["ward_or_area"] }}</td><td>{{ member["coop_shares"] }}</td></tr>
-          {% else %}
-            <tr><td colspan="4">No members yet.</td></tr>
+    <div class="card">
+      <h2>List a Gig Service</h2>
+      <form action="/services" method="post">
+        <label>Provider</label>
+        <select name="provider_id" required>
+          {% for m in members %}
+            {% if m["role"] == "worker" %}
+              <option value="{{ m['id'] }}">{{ m["name"] }} ({{ m["ward_or_area"] }})</option>
+            {% endif %}
           {% endfor %}
-        </tbody>
-      </table>
-    </section>
+        </select>
+        <label>Service Title</label>
+        <input type="text" name="title" required placeholder="e.g., Ceiling Fan Installation" />
+        <label>Category</label>
+        <input type="text" name="category" value="Household" required />
+        <label>Base Rate (₹)</label>
+        <input type="number" step="0.01" name="base_rate" required placeholder="250" />
+        <label>Co-op Pool Fee (%)</label>
+        <input type="number" step="0.1" name="coop_fee_pct" value="10.0" min="0" max="50" />
+        <button type="submit">Publish Service</button>
+      </form>
+    </div>
+  </div>
 
-    <section>
-      <h2>Services</h2>
-      <table>
-        <thead><tr><th>Title</th><th>Category</th><th>Provider</th><th>Rate</th><th>Co-op Fee</th></tr></thead>
-        <tbody>
-          {% for service in services %}
-            <tr><td>{{ service["title"] }}</td><td>{{ service["category"] }}</td><td>{{ service["provider_name"] }}</td><td>{{ "%.2f"|format(service["base_rate"]) }}</td><td>{{ service["coop_fee_pct"] }}%</td></tr>
-          {% else %}
-            <tr><td colspan="5">No services yet.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </section>
+  <div class="card">
+    <h2>Book a Service</h2>
+    <form action="/bookings" method="post">
+      <div class="grid-2">
+        <div>
+          <label>Service</label>
+          <select name="service_id" required>
+            {% for s in services %}
+              <option value="{{ s['id'] }}">
+                {{ s["title"] }} — ₹{{ "%.2f"|format(s["base_rate"]) }} (by {{ s["provider_name"] }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label>Household / Client Name</label>
+          <input type="text" name="client_name" required placeholder="e.g., Suresh Kulkarni" />
+        </div>
+      </div>
+      <label>Preferred Date</label>
+      <input type="date" name="scheduled_date" required />
+      <button type="submit">Create Booking</button>
+    </form>
+  </div>
 
-    <section>
-      <h2>Bookings</h2>
-      <table>
-        <thead><tr><th>Service</th><th>Client</th><th>Date</th><th>Status</th><th>Gross</th><th>Pool</th><th>Payout</th><th>Update</th></tr></thead>
-        <tbody>
-          {% for booking in bookings %}
-            <tr>
-              <td>{{ booking["service_title"] }}</td>
-              <td>{{ booking["client_name"] }}</td>
-              <td>{{ booking["scheduled_date"] }}</td>
-              <td>{{ booking["status"] }}</td>
-              <td>{{ "%.2f"|format(booking["gross_amount"]) }}</td>
-              <td>{{ "%.2f"|format(booking["coop_pool_amount"]) }}</td>
-              <td>{{ "%.2f"|format(booking["worker_payout"]) }}</td>
-              <td>
-                <form method="post" action="{{ url_for('update_booking_status', booking_id=booking['id']) }}">
-                  <select name="status">
-                    {% for status in ("requested", "confirmed", "completed", "cancelled") %}
-                      <option value="{{ status }}" {% if booking["status"] == status %}selected{% endif %}>{{ status }}</option>
-                    {% endfor %}
-                  </select>
-                  <button type="submit">Update</button>
-                </form>
-              </td>
-            </tr>
-          {% else %}
-            <tr><td colspan="8">No bookings yet.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </section>
-  </main>
+  <div class="card">
+    <h2>Bookings, Co-op Split &amp; Reviews</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Service</th>
+          <th>Client</th>
+          <th>Date</th>
+          <th>Gross</th>
+          <th>Pool / Pay</th>
+          <th>Status</th>
+          <th>Rating &amp; Review</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in bookings %}
+        <tr>
+          <td>#{{ b["id"] }}</td>
+          <td>
+            <div><strong>{{ b["service_title"] }}</strong></div>
+            <div class="muted">Provider: {{ b["provider_name"] }}</div>
+          </td>
+          <td>{{ b["client_name"] }}</td>
+          <td>{{ b["scheduled_date"] }}</td>
+          <td>₹{{ "%.2f"|format(b["gross_amount"]) }}</td>
+          <td>
+            <div>Pool: ₹{{ "%.2f"|format(b["coop_pool_amount"]) }}</div>
+            <div>Pay: ₹{{ "%.2f"|format(b["worker_payout"]) }}</div>
+          </td>
+          <td>
+            <form class="inline-form" action="/bookings/{{ b['id'] }}/status" method="post">
+              <select name="status">
+                {% for st in ["requested", "confirmed", "completed", "cancelled"] %}
+                  <option value="{{ st }}" {% if b["status"] == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit">Save</button>
+            </form>
+          </td>
+          <td>
+            {% if b["review_rating"] %}
+              <div class="rating-badge">★ {{ b["review_rating"] }}/5</div>
+              {% if b["review_comment"] %}
+                <div class="muted">"{{ b["review_comment"] }}"</div>
+              {% endif %}
+            {% endif %}
+
+            {% if b["status"] == "completed" %}
+              <form class="inline-form" style="margin-top: 0.35rem;" action="/bookings/{{ b['id'] }}/review" method="post">
+                <select name="rating" required>
+                  {% for r in [5, 4, 3, 2, 1] %}
+                    <option value="{{ r }}" {% if b["review_rating"] == r %}selected{% endif %}>{{ r }} ★</option>
+                  {% endfor %}
+                </select>
+                <input type="text" name="comment" value="{{ b['review_comment'] or '' }}" placeholder="Short feedback..." />
+                <button type="submit">{{ "Update" if b["review_rating"] else "Rate" }}</button>
+              </form>
+            {% elif not b["review_rating"] %}
+              <span class="muted">Complete booking to rate</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="muted">No bookings yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Services &amp; Ratings</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Category</th>
+          <th>Provider</th>
+          <th>Base Rate</th>
+          <th>Co-op Fee</th>
+          <th>Rating</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in services %}
+        <tr>
+          <td>{{ s["title"] }}</td>
+          <td>{{ s["category"] }}</td>
+          <td>{{ s["provider_name"] }}</td>
+          <td>₹{{ "%.2f"|format(s["base_rate"]) }}</td>
+          <td>{{ "%.1f"|format(s["coop_fee_pct"]) }}%</td>
+          <td>
+            {% if s["review_count"] > 0 %}
+              <span class="rating-badge">★ {{ s["avg_rating"] }}</span>
+              <span class="muted">({{ s["review_count"] }})</span>
+            {% else %}
+              <span class="muted">No ratings yet</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Registered Members, Shares &amp; Ratings</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Role</th>
+          <th>Ward / Area</th>
+          <th>Co-op Shares</th>
+          <th>Provider Rating</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in members %}
+        <tr>
+          <td>{{ m["name"] }}</td>
+          <td>{{ m["role"] }}</td>
+          <td>{{ m["ward_or_area"] }}</td>
+          <td>{{ m["coop_shares"] }}</td>
+          <td>
+            {% if m["role"] == "worker" %}
+              {% if m["review_count"] > 0 %}
+                <span class="rating-badge">★ {{ m["avg_rating"] }}</span>
+                <span class="muted">({{ m["review_count"] }})</span>
+              {% else %}
+                <span class="muted">No ratings yet</span>
+              {% endif %}
+            {% else %}
+              <span class="muted">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </body>
 </html>

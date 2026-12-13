@@ -15,24 +15,55 @@ def compute_split(gross_amount: float, coop_fee_pct: float) -> tuple[float, floa
 def index():
     with get_connection() as conn:
         members = conn.execute(
-            "SELECT * FROM members ORDER BY created_at DESC, id DESC"
+            """
+            SELECT
+                m.*,
+                ROUND(AVG(r.rating), 1) AS avg_rating,
+                COUNT(r.id) AS review_count
+            FROM members m
+            LEFT JOIN services s ON s.provider_id = m.id
+            LEFT JOIN bookings b ON b.service_id = s.id
+            LEFT JOIN reviews r ON r.booking_id = b.id
+            GROUP BY m.id
+            ORDER BY m.created_at DESC, m.id DESC
+            """
         ).fetchall()
+
         services = conn.execute(
             """
-            SELECT s.*, m.name AS provider_name, m.ward_or_area
+            SELECT
+                s.*,
+                m.name AS provider_name,
+                m.ward_or_area,
+                ROUND(AVG(r.rating), 1) AS avg_rating,
+                COUNT(r.id) AS review_count
             FROM services s
             JOIN members m ON s.provider_id = m.id
+            LEFT JOIN bookings b ON b.service_id = s.id
+            LEFT JOIN reviews r ON r.booking_id = b.id
+            GROUP BY s.id
             ORDER BY s.id DESC
             """
         ).fetchall()
+
         bookings = conn.execute(
             """
-            SELECT b.*, s.title AS service_title, s.category
+            SELECT
+                b.*,
+                s.title AS service_title,
+                s.category,
+                m.name AS provider_name,
+                r.id AS review_id,
+                r.rating AS review_rating,
+                r.comment AS review_comment
             FROM bookings b
             JOIN services s ON b.service_id = s.id
+            JOIN members m ON s.provider_id = m.id
+            LEFT JOIN reviews r ON r.booking_id = b.id
             ORDER BY b.created_at DESC, b.id DESC
             """
         ).fetchall()
+
         pool_summary = conn.execute(
             """
             SELECT
@@ -138,6 +169,38 @@ def update_booking_status(booking_id: int):
     return redirect(url_for("index"))
 
 
+@app.post("/bookings/<int:booking_id>/review")
+def submit_review(booking_id: int):
+    try:
+        rating = int(request.form.get("rating", 0))
+    except ValueError:
+        return redirect(url_for("index"))
+
+    comment = request.form.get("comment", "").strip()
+    if rating < 1 or rating > 5:
+        return redirect(url_for("index"))
+
+    with get_connection() as conn:
+        booking = conn.execute(
+            "SELECT status FROM bookings WHERE id = ?", (booking_id,)
+        ).fetchone()
+        if not booking or booking["status"] != "completed":
+            return redirect(url_for("index"))
+
+        conn.execute(
+            """
+            INSERT INTO reviews (booking_id, rating, comment)
+            VALUES (?, ?, ?)
+            ON CONFLICT(booking_id) DO UPDATE SET
+                rating = excluded.rating,
+                comment = excluded.comment,
+                created_at = CURRENT_TIMESTAMP
+            """,
+            (booking_id, rating, comment),
+        )
+    return redirect(url_for("index"))
+
+
 @app.get("/api/summary")
 def api_summary():
     with get_connection() as conn:
@@ -147,9 +210,11 @@ def api_summary():
                 COUNT(*) AS total_bookings,
                 COALESCE(SUM(gross_amount), 0) AS total_gross,
                 COALESCE(SUM(coop_pool_amount), 0) AS total_coop_pool,
-                COALESCE(SUM(worker_payout), 0) AS total_worker_payout
-            FROM bookings
-            WHERE status != 'cancelled'
+                COALESCE(SUM(worker_payout), 0) AS total_worker_payout,
+                ROUND(AVG(r.rating), 2) AS overall_avg_rating
+            FROM bookings b
+            LEFT JOIN reviews r ON r.booking_id = b.id
+            WHERE b.status != 'cancelled'
             """
         ).fetchone()
     return jsonify(dict(row))
