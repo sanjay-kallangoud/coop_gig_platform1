@@ -1,9 +1,17 @@
 import csv
 import io
+import sys
+from pathlib import Path
 from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
 from db import get_connection, init_db
 
-app = Flask(__name__)
+
+def resource_path(relative_path: str) -> str:
+    base_path = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    return str(base_path / relative_path)
+
+
+app = Flask(__name__, template_folder=resource_path("templates"))
 init_db()
 
 
@@ -381,4 +389,4 @@ def api_summary():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(host="127.0.0.1", port=5000, debug=False)

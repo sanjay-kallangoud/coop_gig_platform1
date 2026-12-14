@@ -1,7 +1,15 @@
 import sqlite3
+import sys
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent / "coop_gigs.db"
+
+def get_base_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+DB_PATH = get_base_dir() / "coop_gigs.db"
 
 
 def get_connection() -> sqlite3.Connection:
