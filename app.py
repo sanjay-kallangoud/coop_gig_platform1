@@ -126,14 +126,32 @@ def transparency_page():
 @app.route("/services", methods=["GET", "POST"])
 def services_page():
     if request.method == "POST":
-        provider_id = int(request.form.get("provider_id", 0))
+        provider_name = request.form.get("provider_name", "").strip()
+        ward_or_area = request.form.get("ward_or_area", "").strip() or "General Ward"
         title = request.form.get("title", "").strip()
         category = request.form.get("category", "Household").strip()
-        base_rate = float(request.form.get("base_rate", 0))
-        coop_fee_pct = float(request.form.get("coop_fee_pct", 10.0))
+        base_rate = float(request.form.get("base_rate", 0) or 0)
+        coop_fee_pct = float(request.form.get("coop_fee_pct", 10.0) or 10.0)
 
-        if title and base_rate > 0 and provider_id > 0:
+        if provider_name and title and base_rate > 0:
             with get_connection() as conn:
+                existing = conn.execute(
+                    "SELECT id FROM members WHERE LOWER(name) = LOWER(?)",
+                    (provider_name,),
+                ).fetchone()
+
+                if existing:
+                    provider_id = existing["id"]
+                else:
+                    cur = conn.execute(
+                        """
+                        INSERT INTO members (name, role, ward_or_area, coop_shares)
+                        VALUES (?, 'worker', ?, 1)
+                        """,
+                        (provider_name, ward_or_area),
+                    )
+                    provider_id = cur.lastrowid
+
                 conn.execute(
                     """
                     INSERT INTO services (provider_id, title, category, base_rate, coop_fee_pct)
@@ -144,9 +162,6 @@ def services_page():
         return redirect(url_for("services_page"))
 
     with get_connection() as conn:
-        workers = conn.execute(
-            "SELECT * FROM members WHERE role = 'worker' ORDER BY name ASC"
-        ).fetchall()
         services = conn.execute(
             """
             SELECT
@@ -167,10 +182,8 @@ def services_page():
     return render_template(
         "services.html",
         active_page="services",
-        workers=workers,
         services=services,
     )
-
 
 @app.route("/bookings", methods=["GET", "POST"])
 def bookings_page():
