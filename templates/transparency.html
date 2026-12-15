@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Live Cooperative Transparency — Neighbourly{% endblock %}
+
+{% block content %}
+  <div class="section-header">
+    <div>
+      <h1 style="margin-bottom: 0.25rem;">Live Cooperative Transparency</h1>
+      <p class="muted" style="margin: 0;">Every booking splits fairly between direct worker pay and the member-owned dividend pool.</p>
+    </div>
+    <a class="btn btn-secondary" href="{{ url_for('export_bookings_csv') }}">Export Ledger CSV</a>
+  </div>
+
+  <div class="summary">
+    <div class="card" style="text-align: center;">
+      <div class="muted"><strong>Active Gross Volume</strong></div>
+      <div style="font-size: 1.45rem; font-weight: 700; margin-top: 0.3rem; color: #1e293b;">₹{{ "%.2f"|format(pool_summary["total_gross"]) }}</div>
+    </div>
+    <div class="card" style="text-align: center;">
+      <div class="muted"><strong>Worker Payouts (Direct)</strong></div>
+      <div style="font-size: 1.45rem; font-weight: 700; margin-top: 0.3rem; color: #0f766e;">₹{{ "%.2f"|format(pool_summary["total_payout"]) }}</div>
+    </div>
+    <div class="card" style="text-align: center;">
+      <div class="muted"><strong>Total Co-op Pool</strong></div>
+      <div style="font-size: 1.45rem; font-weight: 700; margin-top: 0.3rem; color: #1e293b;">₹{{ "%.2f"|format(pool_summary["total_pool"]) }}</div>
+    </div>
+    <div class="card" style="text-align: center;">
+      <div class="muted"><strong>Distributable Dividends</strong></div>
+      <div style="font-size: 1.45rem; font-weight: 700; margin-top: 0.3rem; color: #ef5b25;">₹{{ "%.2f"|format(pool_summary["completed_pool"]) }}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>How Neighbourly's Co-op Split Works</h2>
+    <p class="muted">
+      Unlike traditional gig platforms that extract high commissions for external shareholders, Neighbourly routes the majority of each booking directly to the worker and pools the co-op fee for share-holding members once bookings are completed.
+    </p>
+    <p style="margin-bottom: 0;">
+      <a class="btn" style="width: auto; margin-top: 0.25rem;" href="{{ url_for('members_page') }}">View Member Shares &amp; Estimated Dividends</a>
+    </p>
+  </div>
+{% endblock %}

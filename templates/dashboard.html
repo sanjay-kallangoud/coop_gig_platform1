@@ -104,14 +104,6 @@
     max-width: 240px;
     margin: 0 auto;
   }
-  .impact-header {
-    text-align: center;
-    margin-bottom: 1.25rem;
-  }
-  .impact-header h2 {
-    margin-bottom: 0.25rem;
-    font-size: 1.35rem;
-  }
   @media (max-width: 768px) {
     .hero-title { font-size: 1.65rem; }
     .pill-bar { border-radius: 24px; grid-template-columns: 1fr; }
@@ -123,7 +115,6 @@
 {% block hero %}
 <section class="hero-section">
   <div class="hero-emblem" aria-hidden="true">
-    <!-- Cooperative Hands / Spark Emblem -->
     <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
       <circle cx="9" cy="7" r="4"></circle>
@@ -147,7 +138,6 @@
 {% endblock %}
 
 {% block content %}
-  <!-- 3 Cooperative Value Pillars (Up & Go Style) -->
   <section class="pillars-grid" aria-label="Why Neighbourly">
     <div>
       <div class="pillar-circle">
@@ -182,32 +172,6 @@
     </div>
   </section>
 
-  <!-- Live Cooperative Transparency Metrics -->
-  <div class="impact-header">
-    <h2>Live Cooperative Transparency</h2>
-    <p class="muted">Every booking splits fairly between direct worker pay and the member-owned dividend pool.</p>
-  </div>
-
-  <div class="summary">
-    <div class="card" style="text-align: center;">
-      <div class="muted"><strong>Active Gross Volume</strong></div>
-      <div style="font-size: 1.45rem; font-weight: 700; margin-top: 0.3rem; color: #1e293b;">₹{{ "%.2f"|format(pool_summary["total_gross"]) }}</div>
-    </div>
-    <div class="card" style="text-align: center;">
-      <div class="muted"><strong>Worker Payouts (Direct)</strong></div>
-      <div style="font-size: 1.45rem; font-weight: 700; margin-top: 0.3rem; color: #0f766e;">₹{{ "%.2f"|format(pool_summary["total_payout"]) }}</div>
-    </div>
-    <div class="card" style="text-align: center;">
-      <div class="muted"><strong>Total Co-op Pool</strong></div>
-      <div style="font-size: 1.45rem; font-weight: 700; margin-top: 0.3rem; color: #1e293b;">₹{{ "%.2f"|format(pool_summary["total_pool"]) }}</div>
-    </div>
-    <div class="card" style="text-align: center;">
-      <div class="muted"><strong>Distributable Dividends</strong></div>
-      <div style="font-size: 1.45rem; font-weight: 700; margin-top: 0.3rem; color: #ef5b25;">₹{{ "%.2f"|format(pool_summary["completed_pool"]) }}</div>
-    </div>
-  </div>
-
-  <!-- Recent Bookings -->
   <div class="card">
     <div class="section-header">
       <h2 style="margin-bottom: 0;">Recent Community Bookings</h2>

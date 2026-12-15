@@ -52,6 +52,13 @@
         <a href="{{ url_for('bookings_page') }}" class="{% if active_page == 'bookings' %}active{% endif %}">Bookings</a>
         <a href="{{ url_for('members_page') }}" class="{% if active_page == 'members' %}active{% endif %}">Members &amp; Dividends</a>
       </nav>
+      <nav aria-label="Main Navigation">
+        <a href="{{ url_for('dashboard') }}" class="{% if active_page == 'dashboard' %}active{% endif %}">Home</a>
+        <a href="{{ url_for('services_page') }}" class="{% if active_page == 'services' %}active{% endif %}">Services</a>
+        <a href="{{ url_for('bookings_page') }}" class="{% if active_page == 'bookings' %}active{% endif %}">Bookings</a>
+        <a href="{{ url_for('members_page') }}" class="{% if active_page == 'members' %}active{% endif %}">Members &amp; Dividends</a>
+        <a href="{{ url_for('transparency_page') }}" class="{% if active_page == 'transparency' %}active{% endif %}">Transparency</a>
+      </nav>
     </div>
   </header>
 

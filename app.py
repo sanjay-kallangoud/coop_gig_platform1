@@ -111,6 +111,18 @@ def dashboard():
     )
 
 
+@app.route("/transparency")
+def transparency_page():
+    with get_connection() as conn:
+        pool_summary = get_pool_summary(conn)
+
+    return render_template(
+        "transparency.html",
+        active_page="transparency",
+        pool_summary=pool_summary,
+    )
+
+
 @app.route("/services", methods=["GET", "POST"])
 def services_page():
     if request.method == "POST":
@@ -290,6 +302,13 @@ def members_page():
         total_shares=total_shares,
         pool_summary=pool_summary,
     )
+
+
+@app.post("/members/<int:member_id>/delete")
+def delete_member(member_id: int):
+    with get_connection() as conn:
+        conn.execute("DELETE FROM members WHERE id = ?", (member_id,))
+    return redirect(url_for("members_page"))
 
 
 @app.get("/export/bookings.csv")
