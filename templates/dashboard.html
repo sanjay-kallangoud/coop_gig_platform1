@@ -1,49 +1,220 @@
 {% extends "base.html" %}
-{% block title %}Dashboard — Co-op Gig Services{% endblock %}
+{% block title %}Neighbourly — Household & Community Services You Can Feel Good About{% endblock %}
+
+{% block extra_head %}
+<style>
+  .hero-section {
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.92), rgba(51, 38, 31, 0.88)),
+                radial-gradient(circle at 20% 30%, #475569 0%, #1e293b 100%);
+    color: #fff;
+    text-align: center;
+    padding: 3.5rem 1.25rem 5.5rem;
+  }
+  .hero-emblem {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: #5ec2b7;
+    margin: 0 auto 1.15rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  }
+  .hero-title {
+    color: #fff;
+    font-size: 2.15rem;
+    font-weight: 700;
+    max-width: 720px;
+    margin: 0 auto 0.6rem;
+    line-height: 1.25;
+  }
+  .hero-subtitle {
+    color: #e2e8f0;
+    font-size: 1.02rem;
+    max-width: 580px;
+    margin: 0 auto;
+  }
+  .pill-bar-wrapper {
+    max-width: 860px;
+    margin: -2.65rem auto 2.75rem;
+    padding: 0 1rem;
+    position: relative;
+    z-index: 10;
+  }
+  .pill-bar {
+    background: #f8fafc;
+    border-radius: 999px;
+    padding: 1.15rem 1.5rem;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+    border: 1px solid #e2e8f0;
+  }
+  .pill-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.85rem 1.1rem;
+    border-radius: 999px;
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.84rem;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    text-decoration: none;
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.12);
+    transition: transform 0.15s, opacity 0.15s;
+  }
+  .pill-btn:hover { transform: translateY(-2px); opacity: 0.94; }
+  .pill-orange { background: #ef5b25; }
+  .pill-teal   { background: #5ec2b7; }
+  .pill-slate  { background: #464b60; }
+
+  .pillars-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2rem;
+    text-align: center;
+    margin: 1rem auto 3rem;
+    max-width: 960px;
+  }
+  .pillar-circle {
+    width: 92px;
+    height: 92px;
+    border-radius: 50%;
+    background: #5ec2b7;
+    margin: 0 auto 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(94, 194, 183, 0.3);
+  }
+  .pillar-title {
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: #334155;
+    line-height: 1.38;
+    margin-bottom: 0.35rem;
+  }
+  .pillar-desc {
+    font-size: 0.88rem;
+    color: #64748b;
+    max-width: 240px;
+    margin: 0 auto;
+  }
+  .impact-header {
+    text-align: center;
+    margin-bottom: 1.25rem;
+  }
+  .impact-header h2 {
+    margin-bottom: 0.25rem;
+    font-size: 1.35rem;
+  }
+  @media (max-width: 768px) {
+    .hero-title { font-size: 1.65rem; }
+    .pill-bar { border-radius: 24px; grid-template-columns: 1fr; }
+    .pillars-grid { grid-template-columns: 1fr; gap: 1.5rem; }
+  }
+</style>
+{% endblock %}
+
+{% block hero %}
+<section class="hero-section">
+  <div class="hero-emblem" aria-hidden="true">
+    <!-- Cooperative Hands / Spark Emblem -->
+    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+      <circle cx="9" cy="7" r="4"></circle>
+      <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+      <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+    </svg>
+  </div>
+  <h1 class="hero-title">Household &amp; community services you can feel good about</h1>
+  <p class="hero-subtitle">
+    Owned by local workers &amp; neighbours — {{ counts["member_count"] }} co-op members and {{ counts["service_count"] }} trusted services in your ward.
+  </p>
+</section>
+
+<div class="pill-bar-wrapper">
+  <div class="pill-bar">
+    <a href="{{ url_for('services_page') }}" class="pill-btn pill-orange">Household &amp; Repairs</a>
+    <a href="{{ url_for('services_page') }}" class="pill-btn pill-teal">Yard &amp; Community</a>
+    <a href="{{ url_for('bookings_page') }}" class="pill-btn pill-slate">Book a Service</a>
+  </div>
+</div>
+{% endblock %}
 
 {% block content %}
-  <h1>Cooperative Overview</h1>
+  <!-- 3 Cooperative Value Pillars (Up & Go Style) -->
+  <section class="pillars-grid" aria-label="Why Neighbourly">
+    <div>
+      <div class="pillar-circle">
+        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
+        </svg>
+      </div>
+      <div class="pillar-title">Local, Reliable<br>Service Partners</div>
+      <p class="pillar-desc">Verified neighbourhood workers from your own ward and community.</p>
+    </div>
+
+    <div>
+      <div class="pillar-circle">
+        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M9 12l2 2 4-4"></path>
+        </svg>
+      </div>
+      <div class="pillar-title">Honest Prices,<br>Happy People</div>
+      <p class="pillar-desc">Workers keep 90% directly while 10% builds shared co-op dividends.</p>
+    </div>
+
+    <div>
+      <div class="pillar-circle">
+        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+      </div>
+      <div class="pillar-title">Your Best Home,<br>Every Time</div>
+      <p class="pillar-desc">Transparent rates, verified client reviews, and accountable care.</p>
+    </div>
+  </section>
+
+  <!-- Live Cooperative Transparency Metrics -->
+  <div class="impact-header">
+    <h2>Live Cooperative Transparency</h2>
+    <p class="muted">Every booking splits fairly between direct worker pay and the member-owned dividend pool.</p>
+  </div>
 
   <div class="summary">
-    <div class="card">
+    <div class="card" style="text-align: center;">
       <div class="muted"><strong>Active Gross Volume</strong></div>
-      <div style="font-size: 1.4rem; margin-top: 0.25rem;">₹{{ "%.2f"|format(pool_summary["total_gross"]) }}</div>
+      <div style="font-size: 1.45rem; font-weight: 700; margin-top: 0.3rem; color: #1e293b;">₹{{ "%.2f"|format(pool_summary["total_gross"]) }}</div>
     </div>
-    <div class="card">
+    <div class="card" style="text-align: center;">
+      <div class="muted"><strong>Worker Payouts (Direct)</strong></div>
+      <div style="font-size: 1.45rem; font-weight: 700; margin-top: 0.3rem; color: #0f766e;">₹{{ "%.2f"|format(pool_summary["total_payout"]) }}</div>
+    </div>
+    <div class="card" style="text-align: center;">
       <div class="muted"><strong>Total Co-op Pool</strong></div>
-      <div style="font-size: 1.4rem; margin-top: 0.25rem;">₹{{ "%.2f"|format(pool_summary["total_pool"]) }}</div>
+      <div style="font-size: 1.45rem; font-weight: 700; margin-top: 0.3rem; color: #1e293b;">₹{{ "%.2f"|format(pool_summary["total_pool"]) }}</div>
     </div>
-    <div class="card">
-      <div class="muted"><strong>Distributable Pool (Completed)</strong></div>
-      <div style="font-size: 1.4rem; margin-top: 0.25rem;">₹{{ "%.2f"|format(pool_summary["completed_pool"]) }}</div>
-    </div>
-    <div class="card">
-      <div class="muted"><strong>Worker Payouts</strong></div>
-      <div style="font-size: 1.4rem; margin-top: 0.25rem;">₹{{ "%.2f"|format(pool_summary["total_payout"]) }}</div>
+    <div class="card" style="text-align: center;">
+      <div class="muted"><strong>Distributable Dividends</strong></div>
+      <div style="font-size: 1.45rem; font-weight: 700; margin-top: 0.3rem; color: #ef5b25;">₹{{ "%.2f"|format(pool_summary["completed_pool"]) }}</div>
     </div>
   </div>
 
-  <div class="grid-2">
-    <div class="card">
-      <h2>Platform Activity</h2>
-      <p><strong>Registered Members:</strong> {{ counts["member_count"] }}</p>
-      <p><strong>Listed Gig Services:</strong> {{ counts["service_count"] }}</p>
-      <p><strong>Active Bookings:</strong> {{ counts["booking_count"] }}</p>
-      <a class="btn" href="{{ url_for('bookings_page') }}">Book a Household / Community Service</a>
-    </div>
-
-    <div class="card">
-      <h2>Quick Actions</h2>
-      <p class="muted">Jump directly to manage services, process bookings, or calculate share dividends.</p>
-      <a class="btn" href="{{ url_for('services_page') }}">Post a New Gig Service</a>
-      <a class="btn" style="background: #0f766e;" href="{{ url_for('members_page') }}">Register Member &amp; View Dividends</a>
-    </div>
-  </div>
-
+  <!-- Recent Bookings -->
   <div class="card">
     <div class="section-header">
-      <h2 style="margin-bottom: 0;">Recent Bookings</h2>
-      <a class="btn btn-secondary" href="{{ url_for('bookings_page') }}">View All Bookings</a>
+      <h2 style="margin-bottom: 0;">Recent Community Bookings</h2>
+      <div style="display: flex; gap: 0.5rem;">
+        <a class="btn btn-secondary" href="{{ url_for('members_page') }}">Members &amp; Shares</a>
+        <a class="btn" style="width: auto; margin-top: 0; padding: 0.45rem 0.95rem; font-size: 0.86rem;" href="{{ url_for('bookings_page') }}">View All Bookings</a>
+      </div>
     </div>
     <table>
       <thead>
@@ -61,7 +232,7 @@
         {% for b in recent_bookings %}
         <tr>
           <td>#{{ b["id"] }}</td>
-          <td>{{ b["service_title"] }}</td>
+          <td><strong>{{ b["service_title"] }}</strong></td>
           <td>{{ b["provider_name"] }}</td>
           <td>{{ b["client_name"] }}</td>
           <td>{{ b["scheduled_date"] }}</td>
@@ -70,7 +241,7 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="7" class="muted">No bookings yet. Go to Bookings to create one.</td>
+          <td colspan="7" class="muted">No bookings yet. Click <strong>Book a Service</strong> above to create your first booking.</td>
         </tr>
         {% endfor %}
       </tbody>
