@@ -14,6 +14,17 @@ def resource_path(relative_path: str) -> str:
 app = Flask(__name__, template_folder=resource_path("templates"))
 init_db()
 
+TIME_SLOTS = [
+    "09:00 AM - 11:00 AM",
+    "11:00 AM - 01:00 PM",
+    "02:00 PM - 04:00 PM",
+    "04:00 PM - 06:00 PM",
+]
+
+
+def normalize_time_slot(slot: str) -> str:
+    return " ".join(slot.strip().split()).lower()
+
 
 def compute_split(gross_amount: float, coop_fee_pct: float) -> tuple[float, float]:
     coop_pool = round(gross_amount * (coop_fee_pct / 100.0), 2)
@@ -185,32 +196,78 @@ def services_page():
         services=services,
     )
 
+
 @app.route("/bookings", methods=["GET", "POST"])
 def bookings_page():
+    error_message = None
+    success_message = None
+
     if request.method == "POST":
-        service_id = int(request.form.get("service_id", 0))
+        service_id = int(request.form.get("service_id", 0) or 0)
         client_name = request.form.get("client_name", "").strip()
         scheduled_date = request.form.get("scheduled_date", "").strip()
+        time_slot = request.form.get("time_slot", "").strip()
+        normalized_slot = normalize_time_slot(time_slot)
 
-        if client_name and scheduled_date and service_id > 0:
+        if client_name and scheduled_date and normalized_slot and service_id > 0:
             with get_connection() as conn:
                 service = conn.execute(
-                    "SELECT base_rate, coop_fee_pct FROM services WHERE id = ?", (service_id,)
+                    """
+                    SELECT s.base_rate, s.coop_fee_pct, s.provider_id, m.name AS provider_name
+                    FROM services s
+                    JOIN members m ON s.provider_id = m.id
+                    WHERE s.id = ?
+                    """,
+                    (service_id,),
                 ).fetchone()
+
                 if service:
-                    gross = float(service["base_rate"])
-                    coop_pool, worker_payout = compute_split(gross, float(service["coop_fee_pct"]))
-                    conn.execute(
+                    conflict = conn.execute(
                         """
-                        INSERT INTO bookings (
-                            service_id, client_name, scheduled_date, status,
-                            gross_amount, coop_pool_amount, worker_payout
-                        )
-                        VALUES (?, ?, ?, 'requested', ?, ?, ?)
+                        SELECT b.id, b.time_slot
+                        FROM bookings b
+                        JOIN services s ON b.service_id = s.id
+                        WHERE s.provider_id = ?
+                          AND b.scheduled_date = ?
+                          AND LOWER(TRIM(b.time_slot)) = ?
+                          AND b.status != 'cancelled'
+                        LIMIT 1
                         """,
-                        (service_id, client_name, scheduled_date, gross, coop_pool, worker_payout),
-                    )
-        return redirect(url_for("bookings_page"))
+                        (service["provider_id"], scheduled_date, normalized_slot),
+                    ).fetchone()
+
+                    if conflict:
+                        error_message = (
+                            f"{service['provider_name']} is not available on {scheduled_date} "
+                            f"during {conflict['time_slot']} (already booked — Booking #{conflict['id']}). "
+                            "Please enter a different time slot or date."
+                        )
+                    else:
+                        gross = float(service["base_rate"])
+                        coop_pool, worker_payout = compute_split(gross, float(service["coop_fee_pct"]))
+                        display_slot = " ".join(time_slot.split())
+                        conn.execute(
+                            """
+                            INSERT INTO bookings (
+                                service_id, client_name, scheduled_date, time_slot, status,
+                                gross_amount, coop_pool_amount, worker_payout
+                            )
+                            VALUES (?, ?, ?, ?, 'requested', ?, ?, ?)
+                            """,
+                            (
+                                service_id,
+                                client_name,
+                                scheduled_date,
+                                display_slot,
+                                gross,
+                                coop_pool,
+                                worker_payout,
+                            ),
+                        )
+                        success_message = (
+                            f"Booking confirmed! {service['provider_name']} is available and "
+                            f"booked for {scheduled_date} ({display_slot})."
+                        )
 
     with get_connection() as conn:
         services = conn.execute(
@@ -244,6 +301,9 @@ def bookings_page():
         active_page="bookings",
         services=services,
         bookings=bookings,
+        time_slots=TIME_SLOTS,
+        error_message=error_message,
+        success_message=success_message,
     )
 
 
@@ -336,6 +396,7 @@ def export_bookings_csv():
                 m.name AS provider_name,
                 b.client_name,
                 b.scheduled_date,
+                b.time_slot,
                 b.status,
                 b.gross_amount,
                 b.coop_pool_amount,
@@ -361,6 +422,7 @@ def export_bookings_csv():
             "Provider",
             "Client",
             "Scheduled Date",
+            "Time Slot",
             "Status",
             "Gross Amount",
             "Co-op Pool",
@@ -379,6 +441,7 @@ def export_bookings_csv():
                 r["provider_name"],
                 r["client_name"],
                 r["scheduled_date"],
+                r["time_slot"],
                 r["status"],
                 f"{r['gross_amount']:.2f}",
                 f"{r['coop_pool_amount']:.2f}",

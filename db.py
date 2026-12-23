@@ -3,19 +3,21 @@ import sys
 from pathlib import Path
 
 
-def get_base_dir() -> Path:
+def get_db_path() -> Path:
     if getattr(sys, "frozen", False):
-        return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parent
+        base_dir = Path(sys.executable).resolve().parent
+    else:
+        base_dir = Path(__file__).resolve().parent
+    return base_dir / "coop_gigs.db"
 
 
-DB_PATH = get_base_dir() / "coop_gigs.db"
+DB_PATH = get_db_path()
 
 
 def get_connection() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 
@@ -28,8 +30,8 @@ def init_db() -> None:
                 name TEXT NOT NULL,
                 role TEXT NOT NULL CHECK (role IN ('worker', 'resident')),
                 ward_or_area TEXT NOT NULL,
-                coop_shares INTEGER NOT NULL DEFAULT 1,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                coop_shares INTEGER NOT NULL DEFAULT 1 CHECK (coop_shares >= 1),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
 
             CREATE TABLE IF NOT EXISTS services (
@@ -38,9 +40,8 @@ def init_db() -> None:
                 title TEXT NOT NULL,
                 category TEXT NOT NULL,
                 base_rate REAL NOT NULL CHECK (base_rate > 0),
-                coop_fee_pct REAL NOT NULL DEFAULT 10.0,
-                available INTEGER NOT NULL DEFAULT 1,
-                FOREIGN KEY (provider_id) REFERENCES members (id) ON DELETE CASCADE
+                coop_fee_pct REAL NOT NULL DEFAULT 10.0 CHECK (coop_fee_pct >= 0 AND coop_fee_pct <= 50),
+                FOREIGN KEY (provider_id) REFERENCES members(id) ON DELETE CASCADE
             );
 
             CREATE TABLE IF NOT EXISTS bookings (
@@ -48,13 +49,14 @@ def init_db() -> None:
                 service_id INTEGER NOT NULL,
                 client_name TEXT NOT NULL,
                 scheduled_date TEXT NOT NULL,
+                time_slot TEXT NOT NULL DEFAULT '09:00 AM - 11:00 AM',
                 status TEXT NOT NULL DEFAULT 'requested'
                     CHECK (status IN ('requested', 'confirmed', 'completed', 'cancelled')),
                 gross_amount REAL NOT NULL,
                 coop_pool_amount REAL NOT NULL,
                 worker_payout REAL NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (service_id) REFERENCES services (id) ON DELETE CASCADE
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE CASCADE
             );
 
             CREATE TABLE IF NOT EXISTS reviews (
@@ -62,15 +64,24 @@ def init_db() -> None:
                 booking_id INTEGER NOT NULL UNIQUE,
                 rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
                 comment TEXT NOT NULL DEFAULT '',
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (booking_id) REFERENCES bookings (id) ON DELETE CASCADE
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
             );
             """
         )
 
-        # Seed sample cooperative data only if members table is empty
-        count = conn.execute("SELECT COUNT(*) AS cnt FROM members").fetchone()["cnt"]
-        if count == 0:
+        # Safe migration for pre-existing coop_gigs.db files
+        booking_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(bookings)").fetchall()
+        }
+        if "time_slot" not in booking_cols:
+            conn.execute(
+                "ALTER TABLE bookings ADD COLUMN time_slot TEXT NOT NULL DEFAULT '09:00 AM - 11:00 AM'"
+            )
+
+        member_count = conn.execute("SELECT COUNT(*) AS cnt FROM members").fetchone()["cnt"]
+        if member_count == 0:
             conn.executemany(
                 "INSERT INTO members (name, role, ward_or_area, coop_shares) VALUES (?, ?, ?, ?)",
                 [
@@ -79,13 +90,15 @@ def init_db() -> None:
                     ("Meera Nair", "resident", "Ward 4", 1),
                 ],
             )
+
+        service_count = conn.execute("SELECT COUNT(*) AS cnt FROM services").fetchone()["cnt"]
+        if service_count == 0:
             asha_id = conn.execute(
-                "SELECT id FROM members WHERE name = ?", ("Asha Rao",)
+                "SELECT id FROM members WHERE name = 'Asha Rao'"
             ).fetchone()["id"]
             ramesh_id = conn.execute(
-                "SELECT id FROM members WHERE name = ?", ("Ramesh Gowda",)
+                "SELECT id FROM members WHERE name = 'Ramesh Gowda'"
             ).fetchone()["id"]
-
             conn.executemany(
                 """
                 INSERT INTO services (provider_id, title, category, base_rate, coop_fee_pct)
